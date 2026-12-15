@@ -1,0 +1,6 @@
+node_modules
+dist
+release
+coverage
+package-lock.json
+tests/fixtures
