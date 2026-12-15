@@ -197,3 +197,21 @@ it('surfaces optional report failures without losing other sources', async () =>
   expect(n.warnings).toHaveLength(2);
   expect(n.energy).toEqual([]);
 });
+it('does not use range metadata from a truncated setting as a backup', () => {
+  const truncated = plan.split('Possible Settings increment')[0]!;
+  expect(read(truncated).dc.display).toBeUndefined();
+  const localized = truncated
+    .replace('Minimum Possible Setting', 'untere Grenze')
+    .replace('Maximum Possible Setting', 'obere Grenze');
+  expect(read(localized).dc.display).toBeUndefined();
+});
+it('refuses reversed or duplicated index labels even when both numbers are plausible', () => {
+  const reversed = plan
+    .replace('Current AC', 'Current DC')
+    .replace(
+      'Current DC Power Setting Index: 0x00000258',
+      'Current AC Power Setting Index: 0x00000258',
+    );
+  expect(read(reversed).dc.display).toBeUndefined();
+  expect(read(plan.replace('Current DC', 'Current AC')).dc.display).toBeUndefined();
+});

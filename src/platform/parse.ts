@@ -27,18 +27,24 @@ export function parsePlan(text: string, id: string, name: string): Plan {
   const ac: Settings = {},
     dc: Settings = {};
   // Windows localizes the captions. Bind by setting GUID and the two trailing AC/DC indices.
-  const blocks = text
-    .replace(new RegExp('^.*?(' + matchGuid.source + ')', 'gmi'), '\n@@$1')
-    .split('@@');
+  // Keep indentation to distinguish actual values from range metadata if output is cut short.
+  const blocks: { id: string; indent: number; lines: string[] }[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const id = line.match(matchGuid)?.[0].toLowerCase();
+    if (id) blocks.push({ id, indent: line.length - line.trimStart().length, lines: [] });
+    else if (line.trim()) blocks.at(-1)?.lines.push(line);
+  }
   for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
-    const matches = blocks.filter((v) => v.toLowerCase().startsWith(fields[key][1]));
+    const matches = blocks.filter((block) => block.id === fields[key][1]);
     if (matches.length !== 1) continue;
-    const rows = matches[0]!
-      .trim()
-      .split(/\r?\n/)
-      .filter((s) => s.trim())
-      .slice(-2);
-    const indices = rows.map((r) => r.match(/:\s*0x([a-f0-9]{8})\s*$/i)?.[1]);
+    const { lines, indent } = matches[0]!;
+    const [first, last] = lines.slice(-2);
+    if (!first || !last) continue;
+    if ([first, last].some((line) => line.length - line.trimStart().length !== indent)) continue;
+    if (/\bDC\b/i.test(first) || /\bAC\b/i.test(last)) continue;
+    if ([first, last].some((line) => /\b(minimum|maximum|increment|possible)\b/i.test(line)))
+      continue;
+    const indices = [first, last].map((r) => r.match(/[:：]\s*0x([a-f0-9]{8})\s*$/i)?.[1]);
     if (!indices[0] || !indices[1]) continue;
     const [a, b] = indices.map((v) => parseInt(v!, 16));
     if (a === undefined || b === undefined || !validSetting(key, a) || !validSetting(key, b))
