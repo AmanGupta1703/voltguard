@@ -91,12 +91,12 @@ export function emptyNative(): Native {
     warnings: [],
   };
 }
-export function clean(x: unknown, fallback = 'unknown'): string {
+export function clean(x: unknown, fallback = 'unknown', limit = 240): string {
   return typeof x === 'string' && x.trim()
     ? x
         .replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ' ')
         .trim()
-        .slice(0, 240)
+        .slice(0, limit)
     : fallback;
 }
 export function number(x: unknown, max = Number.MAX_SAFE_INTEGER, min = 0): number | null {

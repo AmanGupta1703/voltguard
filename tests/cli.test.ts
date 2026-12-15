@@ -99,3 +99,6 @@ it('keeps JSON stdout machine readable', () => {
     'SIMULATED',
   );
 });
+it('refuses reserved Windows device names', () => {
+  expect(cli('--demo', 'report', '--output', 'CON.html').status).toBe(2);
+});

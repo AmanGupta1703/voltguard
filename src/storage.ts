@@ -55,10 +55,19 @@ const entry = z
     (e) =>
       new Set(e.changes.map((c) => c.key)).size === e.changes.length &&
       e.attempted <= e.changes.length &&
-      (e.kind === 'restore') === !!e.target,
+      (e.kind === 'restore') === !!e.target &&
+      (e.status !== 'applied' || e.kind === 'apply') &&
+      (e.status !== 'restored' || e.kind === 'restore') &&
+      (!['applied', 'restored'].includes(e.status) || e.attempted === e.changes.length),
   );
 export type Entry = z.infer<typeof entry>;
-const journalSchema = z.strictObject({ version: z.literal(1), events: z.array(entry) });
+const journalSchema = z
+  .strictObject({ version: z.literal(1), events: z.array(entry) })
+  .refine(
+    (j) =>
+      new Set(j.events.map((e) => e.id)).size === j.events.length &&
+      j.events.filter((e) => ['pending', 'recovery'].includes(e.status)).length <= 1,
+  );
 export const configSchema = z.strictObject({
   retentionDays: z.int().min(1).max(365).default(90),
   intervalSeconds: z.int().min(15).max(3600).default(60),

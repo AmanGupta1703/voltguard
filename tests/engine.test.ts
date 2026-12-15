@@ -137,3 +137,23 @@ it('keeps outstanding backups after retention, prunes completed pairs safely', a
   await run();
   expect(latest(store.events())).toBeUndefined();
 });
+it('restores independent settings when one undo is blocked', async () => {
+  const set = p.set.bind(p);
+  vi.spyOn(p, 'activate').mockRejectedValueOnce(Error('power service unavailable'));
+  vi.spyOn(p, 'set').mockImplementation(async (id, key, value) => {
+    if (key === 'maximum' && value === 100) throw Error('CPU policy locked');
+    await set(id, key, value);
+  });
+  await expect(run('battery-saver')).rejects.toThrow(/incomplete/);
+  expect((await p.plan()).dc).toEqual({ display: 600, sleep: 1200, minimum: 10, maximum: 85 });
+  vi.restoreAllMocks();
+  expect(await run()).toBe('recovered');
+});
+it('rejects an overlapping transaction after the review prompt', async () => {
+  const action = transact(p, store, 'balanced', false, async () => {
+    await run('development');
+    return true;
+  });
+  await expect(action).rejects.toThrow(/history changed/);
+  expect(store.events()).toHaveLength(1);
+});

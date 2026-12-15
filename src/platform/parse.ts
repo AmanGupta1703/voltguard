@@ -58,7 +58,7 @@ export function parseRequests(text: string) {
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter((s) => s.startsWith('['))
-    .map((s) => clean(s.split(/[\\/]/).pop()))
+    .map((s) => (/^\[PROCESS\]/i.test(s) ? clean(s.split(/[\\/]/).pop()) : clean(s.split(' (')[0])))
     .slice(0, 40);
 }
 type Row = Record<string, unknown>;
@@ -108,7 +108,7 @@ export function parseSample(data: Row, at = Date.now()): Sample {
                 : code === 2
                   ? 'plugged in'
                   : 'unknown';
-  const one = (x: unknown) => (single && rows(x).length === 1 ? rows(x)[0] : undefined);
+  const one = (x: unknown) => (!missing && single && rows(x).length === 1 ? rows(x)[0] : undefined);
   const designWh = milli(one(data.design)?.DesignedCapacity) ?? milli(battery?.DesignCapacity);
   const fullWh = milli(one(data.full)?.FullChargedCapacity) ?? milli(battery?.FullChargeCapacity);
   const remainingWh = milli(stat?.RemainingCapacity, 0);

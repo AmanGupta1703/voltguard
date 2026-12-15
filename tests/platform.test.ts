@@ -154,3 +154,46 @@ describe('native XML', () => {
   it('reports unknown fields without inventing data', () =>
     expect(batteryXml('<BatteryReport><X>Test</X></BatteryReport>').warnings.length).toBe(1));
 });
+it('caches hardware and startup inventory while refreshing processes', async () => {
+  const probes: string[] = [];
+  const runner: Run = async (tool, args) => {
+    if (tool === 'powershell') {
+      const code = Buffer.from(args.at(-1)!, 'base64').toString('utf16le');
+      probes.push(code);
+      return JSON.stringify(
+        code.includes('Win32_DiskDrive') ? row : { ...row, computer: [], startup: [], disks: [] },
+      );
+    }
+    if (args[0] === '/requests') return fixture('requests.txt');
+    return fixture(args[0] === '/query' ? 'query.txt' : 'active.txt');
+  };
+  const p = new Windows(runner);
+  const first = await p.snapshot(),
+    second = await p.snapshot();
+  expect(first.machine).toEqual(second.machine);
+  expect(first.startup).toEqual(second.startup);
+  expect(probes[1]).not.toContain('Win32_DiskDrive');
+  expect(probes[1]).toContain('Win32_PerfFormattedData');
+});
+it('runs the read-only native report adapter and cleans temporary XML files', async () => {
+  const { existsSync, writeFileSync } = await import('node:fs');
+  const paths: string[] = [];
+  const p = new Windows(async (_, args) => {
+    const path = args[args.indexOf('/output') + 1]!;
+    paths.push(path);
+    writeFileSync(path, fixture(args[0] === '/energy' ? 'energy.xml' : 'battery.xml'));
+    return '';
+  });
+  const n = await p.native('both');
+  expect(n.cycles).toBe(154);
+  expect(n.energy).toHaveLength(2);
+  expect(paths.every((path) => !existsSync(path))).toBe(true);
+});
+it('surfaces optional report failures without losing other sources', async () => {
+  const p = new Windows(async () => {
+    throw Error('administrator privileges required');
+  });
+  const n = await p.native('both');
+  expect(n.warnings).toHaveLength(2);
+  expect(n.energy).toEqual([]);
+});

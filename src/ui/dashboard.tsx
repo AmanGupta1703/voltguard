@@ -204,7 +204,7 @@ function Dashboard({
         {tabs.map((t, i) => (
           <Text key={t} bold={tab === i} inverse={tab === i} color={tab === i ? sea : undefined}>
             {narrow
-              ? t.slice(0, Math.min(6, Math.floor((w - 7) / 5)))
+              ? ['Home', 'Tasks', 'Trend', 'Plans', 'Checks'][i]
               : ' ' + (i + 1) + ' ' + t + ' '}
           </Text>
         ))}

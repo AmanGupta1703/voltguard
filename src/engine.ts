@@ -54,18 +54,27 @@ async function verify(p: Provider, id: string, changes: Change[]) {
   check(await p.plan(), id, reverse(changes));
 }
 // Each attempted write is journaled before dispatch, including writes that throw after taking effect.
-async function undo(p: Provider, e: Entry) {
+async function undo(p: Provider, e: Entry, approved?: Change[]) {
   const touched = e.changes.slice(0, e.attempted);
+  let failure: unknown;
   for (const c of reverse(touched)) {
-    const plan = await p.plan();
-    if (plan.id === e.plan && plan.dc[c.key] === c.to) continue;
-    check(plan, e.plan, [c]);
-    await p.set(e.plan, c.key, c.to);
+    try {
+      const plan = await p.plan();
+      if (plan.id === e.plan && plan.dc[c.key] === c.to) continue;
+      check(plan, e.plan, [c]);
+      if (approved && !approved.some((item) => item.key === c.key))
+        throw Error('Setting changed since recovery preview.');
+      await p.set(e.plan, c.key, c.to);
+    } catch (err) {
+      // Restore other independent values even when one is no longer writable.
+      failure ??= err;
+    }
   }
   if (touched.length) {
     await p.activate(e.plan);
     await verify(p, e.plan, reverse(touched));
   }
+  if (failure) throw failure;
 }
 export class Cancelled extends Error {}
 export async function transact(
@@ -88,7 +97,7 @@ export async function transact(
     const { plan, changes, target } = view;
     check(await p.plan(), plan.id, changes);
     if (view.action === 'recover' && target) {
-      await undo(p, target);
+      await undo(p, target, changes);
       target.status = 'rolled-back';
       store.save(events);
       return 'recovered';

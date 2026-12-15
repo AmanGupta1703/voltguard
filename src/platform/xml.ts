@@ -60,12 +60,17 @@ export function batteryXml(text: string): Native {
     const fullWh = wh(x.FullChargeCapacity ?? x.FullChargedCapacity);
     if (fullWh !== null && key !== 'Battery')
       out.capacities.push({ date, fullWh, designWh: wh(x.DesignCapacity) });
-    const remainingWh = wh(x.CapacityRemaining ?? x.RemainingCapacity ?? x.Capacity, 0);
+    const remainingWh = wh(
+      x.CapacityRemaining ?? x.RemainingCapacity ?? x.ChargeCapacity ?? x.Capacity,
+      0,
+    );
     const percent = number(x.ChargeRemaining ?? x.RemainingPercentage ?? x.Percent, 100);
     if (remainingWh !== null || percent !== null)
       out.usage.push({
         date,
-        source: clean(x.PowerSource ?? x.Source ?? x.State),
+        source: clean(
+          x.PowerSource ?? x.Source ?? (x.Ac === '1' ? 'AC' : x.Ac === '0' ? 'Battery' : x.State),
+        ),
         remainingWh,
         percent,
       });
@@ -85,7 +90,10 @@ export function energyXml(text: string): Native {
       const severity = /^(errors?|warnings?|information)$/i.test(k)
         ? k
         : clean(v.Severity ?? v.Level, level);
-      const title = clean(v.Title ?? v.FriendlyName ?? v.Name ?? v.Description, '');
+      const title = clean(
+        v.Title ?? v.FriendlyName ?? v.Name ?? v.Description ?? v.Message ?? v.IssueName,
+        '',
+      );
       if (title && (severity || /issue|diagnostic|result/i.test(k)))
         out.energy.push({ level: severity || 'Finding', title });
       visit(v, severity, depth + 1);

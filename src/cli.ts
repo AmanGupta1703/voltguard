@@ -2,7 +2,7 @@
 import { Command, CommanderError, InvalidArgumentError, Option } from 'commander';
 import { createInterface } from 'node:readline/promises';
 import { writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { resolve, win32 } from 'node:path';
 import pkg from '../package.json' with { type: 'json' };
 import { clean, emptyNative, supplement, type Provider, type ReportKind } from './model.js';
 import { fmt, reportData } from './analysis.js';
@@ -52,6 +52,12 @@ async function provider(demo = simulated()): Promise<Provider> {
   if (demo) {
     const { Demo } = await import('./platform/demo.js');
     const p = new Demo();
+    if (
+      program.args[0] === 'status' ||
+      program.args[0] === 'health' ||
+      program.args[0] === 'monitor'
+    )
+      return p;
     // Replay only successful, outstanding simulated changes, in order.
     const events = (await storage(true)).events();
     const done = new Set(events.filter((e) => e.status === 'restored').map((e) => e.target));
@@ -82,6 +88,8 @@ async function apply(p: Provider, profile: Profile | undefined, dry: boolean, ye
   try {
     const result = await transact(p, store, profile, dry, async (view) => {
       log(previewText(view));
+      if (view.missing.length === 4)
+        throw new Unsupported('No supported on-battery settings. Run voltguard doctor.');
       if (dry) {
         log('\nDry run · no settings changed.');
         return false;
@@ -377,6 +385,7 @@ program
         (!file.toLowerCase().endsWith('.' + ext) ||
           /[\x00-\x1f]/.test(file) ||
           /^[\\/]{2}/.test(file) ||
+          /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(win32.basename(file)) ||
           file.replace(/^[A-Za-z]:[\\/]/, '').includes(':'))
       )
         throw new InvalidArgumentError('Use a new local .' + ext + ' path or -.');
@@ -437,7 +446,9 @@ try {
     if (e instanceof InvalidArgumentError) console.error(e.message);
     process.exitCode = e.exitCode ? 2 : 0;
   } else {
-    console.error('VoltGuard · ' + clean(e instanceof Error ? e.message : String(e)));
+    console.error(
+      'VoltGuard · ' + clean(e instanceof Error ? e.message : String(e), 'unknown', 1200),
+    );
     process.exitCode = e instanceof Unsupported ? 3 : e instanceof UserExit ? 4 : 1;
   }
 }

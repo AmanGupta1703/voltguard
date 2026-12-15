@@ -47,11 +47,13 @@ $result = @{
  errors = $issues
 }
 `;
-const detailed = String.raw`
-$result.cores = [Environment]::ProcessorCount
+const inventory = String.raw`
 $result.computer = @(Collect Win32_ComputerSystem | Select-Object Manufacturer,Model,TotalPhysicalMemory)
 $result.disks = @(Collect Win32_DiskDrive | Select-Object Model,Size)
 $result.startup = @(Collect Win32_StartupCommand | Select-Object Name)
+`;
+const detailed = String.raw`
+$result.cores = [Environment]::ProcessorCount
 $result.admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $background = @{}
 Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
@@ -60,9 +62,12 @@ Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
 $result.tasks = @(Collect Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.IDProcess -gt 0 } |
  Select-Object Name,IDProcess,PercentProcessorTime,WorkingSetPrivate,@{Name='Background';Expression={$background[[int]$_.IDProcess]}})
 `;
-export function encodedProbe(detail: boolean) {
+export function encodedProbe(detail: boolean, fresh = true) {
   return Buffer.from(
-    base + (detail ? detailed : '') + '\n$result | ConvertTo-Json -Depth 5 -Compress',
+    base +
+      (detail && fresh ? inventory : '') +
+      (detail ? detailed : '') +
+      '\n$result | ConvertTo-Json -Depth 5 -Compress',
     'utf16le',
   ).toString('base64');
 }
@@ -74,7 +79,7 @@ export type Run = (
 ) => Promise<string>;
 export const run: Run = async (tool, args, signal, timeout = 20000) => {
   const root = process.env.SystemRoot;
-  if (!root || !win32.isAbsolute(root) || process.platform !== 'win32')
+  if (!root || !/^[a-z]:[\\/]/i.test(root) || process.platform !== 'win32')
     throw Error('Windows system directory unavailable.');
   const file = win32.join(
     root,
@@ -112,6 +117,7 @@ export const run: Run = async (tool, args, signal, timeout = 20000) => {
 };
 export class Windows implements Provider {
   readonly simulated = false;
+  private cached?: { expires: number; machine: Snapshot['machine']; startup: string[] };
   private readonly controller = new AbortController();
   constructor(private readonly execute: Run = run) {}
   stop() {
@@ -120,11 +126,17 @@ export class Windows implements Provider {
   private cfg(args: string[], timeout?: number) {
     return this.execute('powercfg', args, this.controller.signal, timeout);
   }
-  private async probe(detail: boolean) {
+  private async probe(detail: boolean, fresh = true) {
     return decode(
       await this.execute(
         'powershell',
-        ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedProbe(detail)],
+        [
+          '-NoLogo',
+          '-NoProfile',
+          '-NonInteractive',
+          '-EncodedCommand',
+          encodedProbe(detail, fresh),
+        ],
         this.controller.signal,
       ),
     );
@@ -137,13 +149,26 @@ export class Windows implements Provider {
     return parsePlan(await this.cfg(['/query', id]), id, name);
   }
   async snapshot(): Promise<Snapshot> {
+    const cached = this.cached && Date.now() < this.cached.expires ? this.cached : undefined;
     const [d, p, r] = await Promise.allSettled([
-      this.probe(true),
+      this.probe(true, !cached),
       this.plan(),
       this.cfg(['/requests']),
     ]);
     if (d.status === 'rejected') throw d.reason;
     const detail = parseDetail(d.value);
+    if (cached) {
+      detail.machine = cached.machine;
+      detail.startup = cached.startup;
+    } else if (
+      !detail.warnings.some((w) => /Win32_(ComputerSystem|DiskDrive|StartupCommand)/.test(w))
+    ) {
+      this.cached = {
+        expires: Date.now() + 300000,
+        machine: detail.machine,
+        startup: detail.startup,
+      };
+    }
     for (const res of [p, r])
       if (res.status === 'rejected') detail.warnings.push(clean(String(res.reason)));
     return {
