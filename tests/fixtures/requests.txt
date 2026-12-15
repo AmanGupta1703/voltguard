@@ -1,0 +1,13 @@
+DISPLAY:
+None.
+
+SYSTEM:
+[PROCESS] \Device\HarddiskVolume3\Program Files\Example\Meeting.exe
+Playback is active
+
+AWAYMODE:
+None.
+
+EXECUTION:
+[DRIVER] USB Audio Device (USB\VID_0000)
+An audio stream is currently in use.

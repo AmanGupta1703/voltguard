@@ -1,0 +1,16 @@
+{
+  "batteries":[{"BatteryStatus":1,"EstimatedChargeRemaining":63,"EstimatedRunTime":71582788,"DesignCapacity":null,"FullChargeCapacity":null}],
+  "status":[{"PowerOnline":false,"Charging":false,"Discharging":true,"RemainingCapacity":22680,"DischargeRate":11340,"ChargeRate":0}],
+  "design":[{"DesignedCapacity":42000}],
+  "full":[{"FullChargedCapacity":36000}],
+  "cycles":[{"CycleCount":154}],
+  "batteryQueryOk":true,
+  "processor":[{"Name":"Sample CPU","LoadPercentage":38}],
+  "cpuLoad":38,
+  "cores":8,
+  "computer":[{"Manufacturer":"Example","Model":"TestBook","TotalPhysicalMemory":8589934592}],
+  "os":[{"Caption":"Microsoft Windows 11 Home","TotalVisibleMemorySize":8000000,"FreePhysicalMemory":1200000}],
+  "disks":[{"Model":"Sample NVMe","Size":"256000000000"},{"Model":"Sample HDD","Size":"1000000000000"}],
+  "tasks":[{"Name":"_Total","IDProcess":0},{"Name":"editor","IDProcess":4632,"PercentProcessorTime":"152","WorkingSetPrivate":"1342177280","Background":false},{"Name":"sync","IDProcess":21,"PercentProcessorTime":42,"WorkingSetPrivate":201326592,"Background":true}],
+  "startup":[{"Name":"OneDrive"}],"admin":false,"errors":[]
+}

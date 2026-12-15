@@ -1,0 +1,5 @@
+<EnergyReport xmlns="http://schemas.microsoft.com/energy/2007">
+ <ReportInformation><ScanTime>2026-01-10T12:12:00</ScanTime></ReportInformation>
+ <Errors><Error><Title>Power Policy:Display timeout disabled (on battery)</Title></Error></Errors>
+ <Warnings><Warning><Title>CPU Utilization:Processor utilization is high</Title></Warning></Warnings>
+</EnergyReport>

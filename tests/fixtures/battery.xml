@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-16"?>
+<BatteryReport xmlns="http://schemas.microsoft.com/energy/2011/batteryreport">
+ <Batteries><Battery><Id>Sample pack</Id><DesignCapacity>42000</DesignCapacity><FullChargeCapacity>36000</FullChargeCapacity><CycleCount>154</CycleCount></Battery></Batteries>
+ <RecentUsage><UsageEntry Timestamp="2026-01-10T09:42:13" State="Active" PowerSource="Battery" CapacityRemaining="22680"/><UsageEntry Timestamp="2026-01-10T10:02:03" State="Active" PowerSource="AC" CapacityRemaining="20320"/></RecentUsage>
+ <BatteryCapacityHistory><HistoryEntry StartDate="2025-12-01" DesignCapacity="42000" FullChargeCapacity="36900"/><HistoryEntry StartDate="2026-01-01" DesignCapacity="42000" FullChargeCapacity="36000"/></BatteryCapacityHistory>
+</BatteryReport>
